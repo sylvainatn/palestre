@@ -24,5 +24,6 @@ Règles que ce journal s'impose :
 | D-006 | [Instructions pures](D-006-instructions-pures.md) | `proposée` | 2026-11-15 |
 | D-007 | [Mémoire, sauts et appels](D-007-memoire-sauts-appels.md) | `proposée` | 2026-11-15 |
 | D-008 | [Branchement des rappels Env](D-008-rappels-env.md) | `proposée` | 2026-11-15 |
+| D-009 | [Harnais de corpus : où il vit et comment il rejoue un cas](D-009-harnais-de-corpus.md) | `proposée` | 2026-12-02 |
 
 La [revue du 2026-11-13](verification-2026-11-13.md) complète D-001 à D-003 sans modifier leur date d'ouverture ni consigner une adoption humaine. D-004 prépare le contrat `Env` avant l'implémentation de la VM.

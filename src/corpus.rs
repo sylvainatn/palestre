@@ -12,11 +12,16 @@
 //! plusieurs lignes. Tout ce qui sort de ce sous-ensemble, toute clé inconnue et toute clé
 //! répétée est une erreur : un cas qu'on ne sait pas lire ne doit pas être rejoué à moitié.
 //!
+//! Il lit aussi l'`expected.json` ([`Expected`]) avec `serde_json` : le sujet l'autorise pour les
+//! fichiers de test (README §3), et le JSON du corpus est du JSON ordinaire (`journal/D-009`).
+//!
 //! Ce module ne sert qu'aux tests et aux outils de rejeu ; il n'a rien à voir avec la boucle
 //! d'exécution, et peut allouer librement.
 
 use std::fs;
 use std::path::Path;
+
+use serde::Deserialize;
 
 use crate::fault::Fault;
 use crate::vm::MEM_SIZE;
@@ -591,6 +596,117 @@ impl<'a> Scanner<'a> {
     }
 }
 
+/// Le contenu d'un `expected.json` (`FORMAT.md`) : ce que la machine doit demander et rendre.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Expected {
+    /// La version des règles (H.1) ; une comparaison n'a de sens qu'à `MAJEUR.MINEUR` égaux.
+    pub spec_version: String,
+    /// Une entrée par `[[exec]]` du `case.toml`, dans le même ordre.
+    pub executions: Vec<ExpectedExec>,
+}
+
+/// Une exécution attendue : le transcript des rappels, puis le `RESULT` (K.3, K.5).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ExpectedExec {
+    /// Chaque rappel que la machine doit poser, dans l'ordre, avec la réponse qu'il reçoit.
+    pub calls: Vec<ExpectedCall>,
+    /// Le `RESULT` attendu.
+    pub result: ExpectedResult,
+}
+
+/// Un rappel du transcript. Le champ JSON `call` dit lequel (`SENSE`, `ACT` ou `RAND`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "call")]
+pub enum ExpectedCall {
+    /// `SENSE k` : répondu par une valeur, ou par une faute que la machine lève.
+    #[serde(rename = "SENSE")]
+    Sense {
+        /// Le capteur demandé.
+        k: u8,
+        /// La valeur rendue, absente si le capteur répond une faute.
+        #[serde(default)]
+        value: Option<i64>,
+        /// La faute rendue, absente si le capteur répond une valeur.
+        #[serde(default)]
+        fault: Option<Fault>,
+    },
+    /// `ACT` : le genre (`MOVE`, `TAKE`, `DROP`, `EAT`), l'argument et l'issue.
+    #[serde(rename = "ACT")]
+    Act {
+        /// Le nom du genre d'action, tel que E.4 l'écrit.
+        kind: String,
+        /// L'argument dépilé.
+        arg: i64,
+        /// L'issue de l'action.
+        ok: bool,
+    },
+    /// `RAND` : la valeur tirée par l'hôte.
+    #[serde(rename = "RAND")]
+    Rand {
+        /// La valeur rendue.
+        value: i64,
+    },
+}
+
+/// Le `RESULT` d'une exécution (K.3) : les cinq champs comparés, dans cet ordre, après les rappels.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ExpectedResult {
+    /// Les 256 cellules, telles que l'exécution les a laissées (la restauration est celle de l'arène).
+    pub mem: Vec<i64>,
+    /// Le gaz consommé, prélevé avant chaque instruction (B.2).
+    pub gas_used: u16,
+    /// Une faute de B.5, ou `None` (`null`).
+    pub fault: Option<Fault>,
+    /// L'action tentée, même échouée, ou `None`.
+    pub act: Option<ExpectedAct>,
+    /// Les valeurs passées à `TRACE`, dans l'ordre.
+    pub trace: Vec<i64>,
+}
+
+/// L'action tentée par l'exécution : `RESULT.act` (K.3).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ExpectedAct {
+    /// Le nom du genre d'action.
+    pub kind: String,
+    /// L'argument dépilé.
+    pub arg: i64,
+    /// L'issue de l'action.
+    pub ok: bool,
+}
+
+/// Pourquoi un `expected.json` n'a pas pu être lu.
+#[derive(Debug, thiserror::Error)]
+pub enum ExpectedError {
+    /// Le fichier n'a pas pu être lu.
+    #[error("lecture de {path} : {source}")]
+    Io {
+        /// Le chemin demandé.
+        path: String,
+        /// L'erreur du système.
+        source: std::io::Error,
+    },
+    /// Le contenu n'est pas du JSON, ou n'a pas la forme de `FORMAT.md`.
+    #[error("{path} : {source}")]
+    Json {
+        /// Le chemin lu.
+        path: String,
+        /// L'erreur de `serde_json`, avec ligne et colonne.
+        source: serde_json::Error,
+    },
+}
+
+impl Expected {
+    /// Lit le `expected.json` au chemin donné.
+    pub fn load(path: &Path) -> Result<Self, ExpectedError> {
+        let name = path.display().to_string();
+        let bytes = fs::read(path).map_err(|source| ExpectedError::Io {
+            path: name.clone(),
+            source,
+        })?;
+        serde_json::from_slice(&bytes).map_err(|source| ExpectedError::Json { path: name, source })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -798,5 +914,47 @@ answers = [{ sense = 0 }]   # réponses aux rappels, dans l'ordre où la machine
         assert!(error("[[exec]]\nbudget = 007").contains("entier invalide"));
         assert!(error("[[exec]]\nbudget = -").contains("entier invalide"));
         assert!(error("[[exec]]\nmem = { 0 = 99999999999999999999 }").contains("hors de i64"));
+    }
+
+    #[test]
+    fn expected_json_is_read_with_its_calls_and_result() {
+        let text = r#"{
+          "spec_version": "1.9.0",
+          "executions": [{
+            "calls": [
+              { "call": "SENSE", "k": 6, "value": 1 },
+              { "call": "SENSE", "k": 200, "fault": "BadSensor" },
+              { "call": "ACT", "kind": "TAKE", "arg": 0, "ok": true },
+              { "call": "RAND", "value": 7 }
+            ],
+            "result": { "mem": [0, 5], "gas_used": 14, "fault": null,
+                        "act": { "kind": "TAKE", "arg": 0, "ok": true }, "trace": [1] }
+          }]
+        }"#;
+        let expected: Expected = serde_json::from_str(text).unwrap();
+        let exec = &expected.executions[0];
+        assert_eq!(expected.spec_version, "1.9.0");
+        assert_eq!(
+            exec.calls[1],
+            ExpectedCall::Sense {
+                k: 200,
+                value: None,
+                fault: Some(Fault::BadSensor)
+            }
+        );
+        assert_eq!(exec.calls[3], ExpectedCall::Rand { value: 7 });
+        assert_eq!(exec.result.gas_used, 14);
+        assert_eq!(exec.result.fault, None);
+        assert_eq!(exec.result.trace, [1]);
+    }
+
+    #[test]
+    fn an_unknown_call_or_fault_is_refused_not_guessed() {
+        let call = r#"{"spec_version":"1.9.0","executions":[{"calls":[{"call":"PEEK"}],
+            "result":{"mem":[],"gas_used":0,"fault":null,"act":null,"trace":[]}}]}"#;
+        assert!(serde_json::from_str::<Expected>(call).is_err());
+        let fault = r#"{"spec_version":"1.9.0","executions":[{"calls":[],
+            "result":{"mem":[],"gas_used":0,"fault":"Boom","act":null,"trace":[]}}]}"#;
+        assert!(serde_json::from_str::<Expected>(fault).is_err());
     }
 }
