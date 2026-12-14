@@ -8,12 +8,12 @@
 - [x] D-006 : pile, arithmétique enveloppante, logique, comparaisons
 - [x] D-007 : mémoire, sauts (B.4, `JUMPDEST`), appels
 - [x] D-008 : branchement de `SENSE`, `ACT`, `RAND` sur `Env`, trace
+- [x] Tous les cas `corpus/` passent (harnais de Sylvain, D-009 : 65 cas rejoués, 0 ignoré)
+- [x] Les 16 fautes de B.5 sont couvertes chacune par un test (`tests/fault_coverage.rs`)
 
 ## À faire
 
 - [ ] Faire passer D-004 à D-008 de `proposée` à `adoptée` avec l'équipe (section 4 de chaque ADR)
-- [ ] Vérifier que les 16 fautes de B.5 sont couvertes par au moins un test chacune
-- [ ] Faire passer tous les cas `corpus/` dès que le harnais de Sylvain existe
 
 ## Relectures
 
