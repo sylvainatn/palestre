@@ -849,3 +849,17 @@ fn technical_callback_errors_interrupt_without_result_and_allow_next_turn() {
         assert!(m.state().stack.as_slice().is_empty());
     }
 }
+
+#[test]
+fn set_memory_replaces_persistent_memory() {
+    let mut machine = Machine::default();
+    let mut memory = [0i64; MEM_SIZE];
+    memory[7] = 42;
+    machine.set_memory(memory);
+    assert_eq!(machine.state().memory[7], 42);
+    let result = machine
+        .run_cycle(&program(&[0x00]), budget(1), execute)
+        .unwrap();
+    assert_eq!(result.memory[7], 42);
+    assert!(result.fault.is_none());
+}

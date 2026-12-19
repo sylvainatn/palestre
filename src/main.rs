@@ -39,6 +39,15 @@ enum Command {
         #[arg(long)]
         listen: String,
     },
+    /// Joue le match de démonstration `idler` contre un agent mobile.
+    Match {
+        /// Nombre de tours à jouer (20 par défaut).
+        #[arg(long)]
+        turns: Option<u32>,
+        /// Graine du générateur de `RAND` (fixe par défaut).
+        #[arg(long)]
+        seed: Option<u64>,
+    },
 }
 
 /// Le binaire ne panique pas plus que la bibliothèque : toute erreur remonte ici,
@@ -59,5 +68,32 @@ fn run(cli: Cli) -> Result<(), String> {
             "`exec --listen {listen}` : serveur non encore implémenté (annexe K, spec {})",
             palestre::SPEC_VERSION
         )),
+        Command::Match { turns, seed } => {
+            let mut arena =
+                palestre::arena::demo_arena(turns, seed).map_err(|err| format!("match : {err}"))?;
+            while !arena.is_finished() {
+                let summary = arena.play_turn();
+                print_turn(&arena, summary);
+            }
+            print_winner(&arena);
+            Ok(())
+        }
+    }
+}
+
+fn print_turn(arena: &palestre::arena::Arena, summary: palestre::arena::TurnSummary) {
+    println!("--- tour {} ---", summary.turn);
+    for agent in arena.agents() {
+        println!(
+            "agent {} : ({}, {}) énergie={} porté={} vivant={}",
+            agent.id, agent.x, agent.y, agent.energy, agent.carried, agent.alive
+        );
+    }
+}
+
+fn print_winner(arena: &palestre::arena::Arena) {
+    match arena.winner() {
+        Some(id) => println!("vainqueur : agent {id}"),
+        None => println!("match nul"),
     }
 }
