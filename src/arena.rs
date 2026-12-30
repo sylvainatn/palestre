@@ -1,12 +1,19 @@
 //! Arène locale — annexe E.
 //!
-//! Responsabilités de ce module :
+//! Le module est découpé en trois responsabilités :
 //!
-//! * le monde : grille `0..=x_max` × `0..=y_max`, murs, ressources, agents ;
-//! * le déroulement d'un tour (E.2) : instantané, exécution, **restauration sur faute**,
-//!   décrément d'énergie, mort ;
-//! * les capteurs (E.3) et les actions (E.4) répondus à la machine ;
-//! * la fin de partie et le départage (E.5).
+//! * `world` — le monde (`World`), les agents, le tour E.2 (instantané, restauration sur
+//!   faute, décrément d'énergie, mort), la fin de partie et le départage E.5 ;
+//! * `env` — les capteurs E.3 et les actions E.4, derrière le trait `Env` de la VM ;
+//! * `duel` — le match de démonstration `idler` contre agent mobile (`demo_arena`).
 //!
 //! C'est ici, et non dans la machine, que l'atomicité du tour (invariant 3) est appliquée :
-//! la machine rend sa mémoire telle quelle, l'arène décide de la garder ou de la jeter.
+//! la machine rend sa mémoire telle quelle, l'arène décide de la garder ou de la jeter,
+//! en réinjectant l'instantané par `Machine::set_memory`.
+
+mod duel;
+mod env;
+mod world;
+
+pub use duel::demo_arena;
+pub use world::{Agent, AgentReport, Arena, ArenaConfig, ArenaError, TurnSummary};

@@ -231,6 +231,15 @@ impl Machine {
         }
     }
 
+    /// Remplace la mémoire persistante de la machine (E.2 : restauration de l'arène).
+    ///
+    /// La VM ne restaure jamais la mémoire sur faute : `TurnResult.memory` garde les
+    /// écritures antérieures (B.1). C'est l'arène qui décide de réinjecter ici l'instantané
+    /// de l'agent, conformément à E.2.
+    pub fn set_memory(&mut self, memory: [i64; MEM_SIZE]) {
+        self.state.memory = memory;
+    }
+
     /// État courant, également consultable après une interruption technique.
     pub fn state(&self) -> &State {
         &self.state
