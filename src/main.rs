@@ -64,10 +64,12 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
-        Command::Exec { listen } => Err(format!(
-            "`exec --listen {listen}` : serveur non encore implémenté (annexe K, spec {})",
-            palestre::SPEC_VERSION
-        )),
+        Command::Exec { listen } => {
+            let addr: std::net::SocketAddr = listen
+                .parse()
+                .map_err(|err| format!("adresse `{listen}` invalide : {err}"))?;
+            palestre::net::serve(addr).map_err(|err| format!("serveur : {err}"))
+        },
         Command::Match { turns, seed } => {
             let mut arena =
                 palestre::arena::demo_arena(turns, seed).map_err(|err| format!("match : {err}"))?;

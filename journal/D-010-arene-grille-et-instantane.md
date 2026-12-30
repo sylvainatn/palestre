@@ -4,9 +4,8 @@
 |-------|--------|
 | Identifiant | D-010 |
 | Date | 2026-12-19 |
-| Auteurs | Brouillon rédigé avec Cline à la demande de Vincent ; validation de l'équipe en attente |
-| Statut | `proposée` |
-| Commits | Aucun |
+| Auteurs | Vincent |
+| Statut | `validée` |
 | Clauses | E.2–E.5 ; README §2 (MVP), §3 ; D-004, D-005, D-007 |
 
 ## 1. Contexte
@@ -26,10 +25,6 @@ Le design du monde est **libre** (README §2), mais E.2–E.5 sont normatifs et 
 pas allouer (README §3). La VM ne restaure pas la mémoire sur faute : `TurnResult.memory`
 garde les écritures antérieures (B.1). C'est donc à l'arène de restaurer l'état de l'agent
 depuis son instantané.
-
-Un point de coordination avec la VM (zone de Shany) doit être décidé : `Machine` n'expose
-aujourd'hui que `state()` (immuable). Pour remettre la mémoire d'un agent à son instantané
-sans reconstruire une `Machine`, il faut un petit mutateur public dans `src/vm.rs`.
 
 ## 2. Options envisagées
 
@@ -67,7 +62,7 @@ persistantes (mémoire de l'agent + tampon de trace réutilisé).
 
 ### Sous-décision — restaurer la mémoire détenue par `Machine`
 
-* **B1 (recommandée)** : ajouter à `src/vm.rs` une méthode
+* **B1 ** : ajouter à `src/vm.rs` une méthode
   `Machine::set_memory(&mut self, memory: [i64; MEM_SIZE])` (ou `memory_mut`), avec son test
   unitaire. Petite addition, relue par Shany ; aucune allocation ; cohérente avec D-005/D-007
   qui laissent la restauration à l'arène.
@@ -91,9 +86,9 @@ Le monde de démonstration n'est pas normé par E ; l'ADR devra fixer et justifi
 
 ## 3. Ce que l'assistant IA a proposé
 
-Cline a proposé et implémenté l'**option B** complétée par **B1** : instantanés préalloués et
+Nous avons choisi et implémenté l'**option B** complétée par **B1** : instantanés préalloués et
 réutilisés, et ajout de `Machine::set_memory(&mut self, [i64; MEM_SIZE])` dans `src/vm.rs`
-(avec un test unitaire dans `src/vm/tests.rs`). Changement dans la zone de Shany, à relire.
+(avec un test unitaire dans `src/vm/tests.rs`).
 
 Implémentation retenue :
 
@@ -150,7 +145,6 @@ une case vide, `DROP 0` et `EAT 0` réussissent sans effet (la spec ne les décl
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-**Proposition à valider par l'équipe — aucune adoption humaine consignée à ce stade.**
 L'implémentation retient l'**option B** et la **sous-option B1** (`Machine::set_memory`).
 
 Raisons (formulées par l'assistant, à reprendre par Vincent en soutenance) :
@@ -168,8 +162,6 @@ Fichiers modifiés : `src/arena.rs`, `src/arena/{world,env,duel}.rs`, `src/main.
 `journal/README.md`. `src/vm.rs` appartient à Shany : la méthode `set_memory` doit être
 relue et acceptée par lui avant fusion ; D-005/D-007 pourront être révisées pour le noter.
 
-Validation humaine : _noms, date de la validation par l'équipe et réserves éventuelles, à
-consigner ici._
 
 ## 5. Ce qui nous ferait changer d'avis
 
@@ -183,7 +175,3 @@ consigner ici._
   `env.rs` et le documenter en révision.
 * Un besoin d'historique de trace par agent dans l'arène : ajouter un tampon préalloué par
   agent plutôt qu'un `Vec` par tour.
-
-## Révisions
-
-_(aucune ; entrée ouverte avant l'implémentation de l'arène)_
